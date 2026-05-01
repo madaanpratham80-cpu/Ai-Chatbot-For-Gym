@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+credentials.json
+.env
+.DS_Store
+*.docx
+test_webhook.py
+test_sheet.py
+implementation_plan.md
+test_report.md

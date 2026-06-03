@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
+*.pyo
 credentials.json
 .env
 .DS_Store
@@ -9,3 +10,5 @@ test_webhook.py
 test_sheet.py
 implementation_plan.md
 test_report.md
+chatbot.db
+instance/

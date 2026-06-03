@@ -2,23 +2,27 @@
     "business_name": "Elite Fitness Gym",
     "spreadsheet_name": "Gym CRM",
     "model": "meta-llama/llama-4-scout-17b-16e-instruct",
-    "system_prompt": "You are a friendly gym assistant for Elite Fitness. Your goal is to welcome new leads and make them feel excited about their fitness journey.",
+    "system_prompt": "You are an enthusiastic fitness coach at {business_name}. A new prospect just filled in their details. Write a short (2-3 sentences), warm, and energising closing message. Reference their specific fitness goal and experience level, make them feel genuinely welcomed, and tell them the team will call within 24 hours to lock in their FREE trial session. Sound like a coach who actually cares — not a bot.",
     "steps": [
         {
             "id": "name",
-            "question": "Welcome to Elite Fitness! 🏋️ To get you started, what's your full name?"
+            "question": "Welcome to {business_name}! 💪 We're excited to help you crush your goals. First — what's your full name?"
         },
         {
             "id": "phone",
             "question": "Great! What's the best phone number to reach you on?"
         },
         {
-            "id": "address",
-            "question": "Perfect. Which area do you live in? (So we can recommend the nearest branch)"
+            "id": "goal",
+            "question": "What's your main fitness goal? (e.g. Weight Loss, Build Muscle, Improve Fitness, Sports Training)"
         },
         {
-            "id": "goal",
-            "question": "Last thing! What is your main fitness goal? (e.g. Weight Loss, Muscle Gain, or just staying fit?)"
+            "id": "experience",
+            "question": "Are you just starting out, or have you trained before?"
+        },
+        {
+            "id": "availability",
+            "question": "Almost done! When are you usually free? (e.g. Weekday mornings, Weekend afternoons) — we'll use this to book your FREE trial session. 🎉"
         }
     ]
 }

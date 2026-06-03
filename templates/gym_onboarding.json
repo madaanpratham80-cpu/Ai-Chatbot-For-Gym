@@ -1,0 +1,54 @@
+{
+    "_instructions": [
+        "1. Replace every REPLACE_* value with the gym's actual details.",
+        "2. POST this JSON to:  POST /admin/tenants",
+        "   Header: X-Admin-Key: <your admin key>",
+        "3. The response gives you the tenant id and webhook URLs.",
+        "4. WhatsApp: paste /webhook/whatsapp/<id> into the Twilio console.",
+        "5. Telegram:  POST /admin/tenants/<id>/setup-telegram  {\"base_url\": \"https://your-app.com\"}",
+        "6. Share the Google Sheets setup guide with the gym owner (see below).",
+        "",
+        "Google Sheets setup (5 min, done once per gym):",
+        "  a. Go to console.cloud.google.com → New Project → Enable Google Sheets + Drive APIs",
+        "  b. IAM & Admin → Service Accounts → Create → Download JSON key",
+        "  c. Share the Google Sheet with the service account email (Editor access)",
+        "  d. Paste the entire JSON key object into 'google_credentials' below",
+        "",
+        "Remove this '_instructions' key before sending the request."
+    ],
+
+    "business_name": "REPLACE_GYM_NAME",
+    "spreadsheet_name": "REPLACE_GYM_NAME Leads",
+    "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+
+    "system_prompt": "You are an enthusiastic fitness coach at {business_name}. A new prospect just filled in their details. Write a short (2-3 sentences), warm, and energising closing message. Reference their specific fitness goal and experience level, make them feel genuinely welcomed, and tell them the team will call within 24 hours to lock in their FREE trial session. Sound like a coach who actually cares — not a bot.",
+
+    "steps": [
+        {
+            "id": "name",
+            "question": "Welcome to {business_name}! 💪 We're excited to help you crush your goals. First — what's your full name?"
+        },
+        {
+            "id": "phone",
+            "question": "Great! What's the best phone number to reach you on?"
+        },
+        {
+            "id": "goal",
+            "question": "What's your main fitness goal? (e.g. Weight Loss, Build Muscle, Improve Fitness, Sports Training)"
+        },
+        {
+            "id": "experience",
+            "question": "Are you just starting out, or have you trained before?"
+        },
+        {
+            "id": "availability",
+            "question": "Almost done! When are you usually free? (e.g. Weekday mornings, Weekend afternoons) — we'll use this to book your FREE trial session. 🎉"
+        }
+    ],
+
+    "google_credentials": "REPLACE_WITH_SERVICE_ACCOUNT_JSON_OBJECT",
+
+    "telegram_bot_token": "REPLACE_TELEGRAM_BOT_TOKEN_OR_DELETE_THIS_LINE",
+
+    "twilio_auth_token": "REPLACE_TWILIO_AUTH_TOKEN_OR_DELETE_THIS_LINE"
+}

@@ -7,6 +7,9 @@ import os
 import json
 import logging
 import uuid
+import hmac
+import hashlib
+import base64
 from datetime import datetime, timezone
 from functools import wraps
 from typing import Optional, Tuple
@@ -14,6 +17,7 @@ from typing import Optional, Tuple
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify, make_response
 from flask_cors import CORS
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from groq import Groq
@@ -87,6 +91,9 @@ db_session = scoped_session(sessionmaker(bind=engine))
 
 # ── Flask app ──────────────────────────────────────────────────────────────────
 app = Flask(__name__)
+# Trust the X-Forwarded-Proto/Host headers set by Railway/Render's reverse proxy
+# so request.url reflects the real public https:// URL (required for Twilio sig verification)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 CORS(app)
 
 _redis_url = os.getenv("REDIS_URL")
@@ -212,6 +219,13 @@ def save_to_sheet(tenant: Tenant, data_dict: dict):
     try:
         gc = gspread.service_account_from_dict(tenant.google_credentials)
         sheet = gc.open(tenant.spreadsheet_name).sheet1
+
+        # Auto-create header row the first time a lead lands in a new sheet
+        if not sheet.cell(1, 1).value:
+            headers = [_prettify_header(s["id"]) for s in tenant.steps] + ["Timestamp"]
+            sheet.insert_row(headers, 1)
+            logger.info("Created header row for tenant %s", tenant.id)
+
         step_ids = [s["id"] for s in tenant.steps]
         row = [data_dict.get(sid, "N/A") for sid in step_ids]
         row.append(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -240,6 +254,11 @@ def _send_telegram(tenant: Tenant, chat_id, text: str):
 # ── Core conversation logic ────────────────────────────────────────────────────
 def _sanitize(text: str, max_len: int = 500) -> str:
     return str(text).strip()[:max_len]
+
+
+def _prettify_header(field_id: str) -> str:
+    """'fitness_goal' → 'Fitness Goal'"""
+    return field_id.replace("_", " ").title()
 
 
 def _render(text: str, tenant: Tenant) -> str:
@@ -281,6 +300,27 @@ def _finish_conversation(tenant: Tenant, session: ChatSession) -> str:
     _delete_session(session)
     save_to_sheet(tenant, collected)
     return get_ai_closing_message(tenant, collected)
+
+
+def _verify_twilio_signature(auth_token: str, req) -> bool:
+    """
+    Verify that a POST request genuinely came from Twilio.
+    Twilio signs each request with HMAC-SHA1 using your auth token.
+    https://www.twilio.com/docs/usage/webhooks/webhooks-security
+    """
+    signature = req.headers.get("X-Twilio-Signature", "")
+    if not signature:
+        return False
+
+    # Build the string Twilio signed: URL + sorted POST params concatenated
+    sorted_params = "".join(
+        f"{k}{req.form.get(k)}" for k in sorted(req.form.keys())
+    )
+    to_sign = (req.url + sorted_params).encode("utf-8")
+
+    mac = hmac.new(auth_token.encode("utf-8"), to_sign, hashlib.sha1)
+    expected = base64.b64encode(mac.digest()).decode("utf-8")
+    return hmac.compare_digest(expected, signature)
 
 
 def _twiml(text: str):
@@ -342,6 +382,14 @@ def whatsapp_webhook(tenant_id: str):
         return "Tenant not found", 404
     if not tenant.steps:
         return _twiml("Sorry, this bot is not configured yet.")
+
+    # Verify the request came from Twilio (skip only if auth token not configured — dev mode)
+    if tenant.twilio_auth_token:
+        if not _verify_twilio_signature(tenant.twilio_auth_token, request):
+            logger.warning("Twilio signature verification failed for tenant %s", tenant_id)
+            return "Forbidden", 403
+    else:
+        logger.warning("twilio_auth_token not set for tenant %s — skipping verification (dev mode)", tenant_id)
 
     from_number = _sanitize(request.form.get("From", ""), 30)
     body_text = _sanitize(request.form.get("Body", ""), 500)
@@ -585,8 +633,12 @@ def _seed_default_tenant():
         with open("config.json") as f:
             cfg = json.load(f)
 
+        # Env var takes priority (Railway/Render); file is the local-dev fallback
         google_creds = None
-        if os.path.exists("credentials.json"):
+        _creds_env = os.getenv("GOOGLE_CREDENTIALS_JSON")
+        if _creds_env:
+            google_creds = json.loads(_creds_env)
+        elif os.path.exists("credentials.json"):
             with open("credentials.json") as f:
                 google_creds = json.load(f)
 
